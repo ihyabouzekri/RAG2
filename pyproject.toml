@@ -1,0 +1,10 @@
+[project]
+name = "recode-rag"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "ihya", email = "ihyabouwekri2021@gmail.com" }
+]
+requires-python = ">=3.10"
+dependencies = []

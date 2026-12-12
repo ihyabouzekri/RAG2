@@ -1,0 +1,152 @@
+from pathlib import Path
+from collections import defaultdict, Counter
+import json, re, math
+
+class Indexer:
+
+    def __init__(self, chunk_size):
+        self.corpus_path = "data/raw/vllm-0.10.1"
+        self.chunks_path = "data/processed/chunks.json"
+        self.indexes = "data/processed/indexes.json"
+        self.chunk_size = chunk_size
+        self.chunk_id = 0
+
+    def chunk_text(self, file: Path):
+        with open(file, encoding='utf-8') as f:
+            content = f.read()
+
+        chunks = []
+        start = 0
+
+        while True:
+            end = min(start + self.chunk_size, len(content))
+
+            chunks.append(
+                {
+                    "chunk_id": self.chunk_id,
+                    "path": str(file),
+                    "start_offset": start,
+                    "end_offset": end,
+                    "content": content[start:end]
+                }
+            )
+
+            start = end
+            self.chunk_id += 1
+
+            if end == len(content):
+                break
+
+        return chunks
+
+    def extract_tokens(self, content: str):
+        return re.findall(r'\w+', content.lower())
+
+    def chunk_code(self, file: Path, seperator: tuple[str, str]):
+        with open(file, encoding='utf-8') as f:
+            content = f.read()
+
+        chunks = []
+        start = 0
+
+        while True:
+            end = min(start + self.chunk_size, len(content))
+
+            if end == len(content):
+                chunks.append(
+                    {
+                        "chunk_id": self.chunk_id,
+                        "path": str(file),
+                        "start_offset": start,
+                        "end_offset": end,
+                        "content": content[start:end]
+                    }
+                )
+                self.chunk_id += 1
+                break
+
+            split = content.rfind(seperator[0], start, end)
+            if split == -1 or split == start:
+                split = content.rfind(seperator[1], start, end)
+
+            if split != -1 and split != start:
+                end = split
+
+            chunks.append(
+                {
+                    "chunk_id": self.chunk_id,
+                    "path": str(file),
+                    "start_offset": start,
+                    "end_offset": end,
+                    "content": content[start:end]
+                }
+            )
+            start = end
+            self.chunk_id += 1
+
+        return chunks
+
+    def extract_files(self):
+        # check if the corpus exist and if its not empty
+        repo_path = Path(self.corpus_path)
+
+        valid_files = []
+        for file in repo_path.rglob('*'):
+            if file.suffix in ('.txt', '.md', '.py'):
+                valid_files.append(file)
+
+        self.valid_files = valid_files
+
+    def prepare_chunks(self):
+        chunks = []
+        for file in self.valid_files:
+            if file.suffix in (".txt", ".md"):
+                chunks.extend(self.chunk_text(file))
+            elif file.suffix == ".py":
+                chunks.extend(self.chunk_code(file, ("class", "def")))
+        
+        # dump chunks
+        self.chunks = chunks
+        self._save_data(self.chunks, self.chunks_path)
+
+    def _save_data(self, obj, path):
+
+        Path(path).parents[0].mkdir(parents=True, exist_ok=True)
+        with open(path, "w") as f:
+            json.dump(obj, f, indent=4)
+
+# N : total chunks
+# df: how many chunks the terms appeared on
+# idf = math.log((N - df + 0.5) / (df + 0.5) + 1)
+
+    def index_chunks(self):
+        # loop on chunks, extract terms of each chunk, 
+        self.inverted_index = {
+            "tokens": defaultdict(list),
+            "idfs": {},
+            "lenghts": [],
+            "avg_len": 0
+        }
+        # loop on chunks
+        for chunk in self.chunks:
+            tokens = self.extract_tokens(chunk["content"])
+            counted_tokens = Counter(tokens)
+
+            self.inverted_index["lenghts"].append(len(tokens))
+            self.inverted_index["avg_len"] += len(tokens)
+
+            # add tf
+            for token, tf in counted_tokens.items():
+                self.inverted_index["tokens"][token].append((chunk["chunk_id"], tf))
+
+        # add idfs
+        N = self.chunk_id
+        for token in self.inverted_index["tokens"]:
+            df = len(self.inverted_index["tokens"][token])
+            self.inverted_index["idfs"][token] = math.log((N - df + 0.5) / (df + 0.5) + 1)
+
+
+        self.inverted_index["avg_len"] /= self.chunk_id
+        self._save_data(self.inverted_index, self.indexes)
+        
+

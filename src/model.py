@@ -1,0 +1,40 @@
+
+from transformers import AutoTokenizer, AutoModelForCausalLM
+
+class AnswerGenerator:
+    def __init__(self):
+        self.tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-0.6B")
+        self.model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-0.6B")
+
+    def genrate_answer(self, prompt: str) -> str:
+        # take prompt, convert it to chat template format
+        # get input ids (using tokenizer)
+        # feed them to model and generate output (ids)
+        # decode ids and extract only the answer
+        messages = [
+            {
+                "role": "system",
+                "content": "you are an assistant, answer from context given, if the context ins't relevent or not enough say 'i don't know, context isn't relevent'" 
+            },
+            {
+                "role": "user",
+                "content": prompt
+            }
+        ]
+
+        # convert messages to string (this adds )
+        chat_prompt = self.tokenizer.apply_chat_template(
+            messages,
+            add_generation_prompt = True,
+            tokenize = False,
+            enable_thinking=False
+        )
+
+        input_tensor = self.tokenizer(
+            chat_prompt,
+            return_tensors="pt"
+        )
+        ouput_tensor = self.model.generate(**input_tensor, max_new_tokens=512)
+        response = self.tokenizer.decode(ouput_tensor[0][input_tensor.input_ids.shape[1]:], skip_special_tokens=True)
+        return response
+        
