@@ -2,23 +2,19 @@ from .data_models import MinimalSearchResults
 import re
 import json
 from collections import defaultdict
+from parser import IOManager
 
 # scores[chunk_id] += idf * (
 #                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
 
 class BM25():
     def __init__(self):
-        self.chunks = BM25._load_data("data/processed/chunks.json")
-        self.indexes = BM25._load_data("data/processed/indexes.json")
+        self.chunks = IOManager.load_data("data/processed/chunks.json")
+        self.indexes = IOManager.load_data("data/processed/indexes.json")
 
     @staticmethod
     def _splitter(query: str):
         return re.findall(r'\w+', query.lower())
-
-    @staticmethod
-    def _load_data(path):
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
 
     def _get_chunks_details(self, chunk_ids, query, id) -> MinimalSearchResults:
         retrieved_sources = [

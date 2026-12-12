@@ -1,6 +1,7 @@
 from pathlib import Path
 from collections import defaultdict, Counter
 import json, re, math
+from .parser import IOManager
 
 class Indexer:
 
@@ -12,8 +13,7 @@ class Indexer:
         self.chunk_id = 0
 
     def chunk_text(self, file: Path):
-        with open(file, encoding='utf-8') as f:
-            content = f.read()
+        content = IOManager.read_file(file)
 
         chunks = []
         start = 0
@@ -43,8 +43,7 @@ class Indexer:
         return re.findall(r'\w+', content.lower())
 
     def chunk_code(self, file: Path, seperator: tuple[str, str]):
-        with open(file, encoding='utf-8') as f:
-            content = f.read()
+        content = IOManager.read_file(file)
 
         chunks = []
         start = 0
@@ -95,7 +94,11 @@ class Indexer:
             if file.suffix in ('.txt', '.md', '.py'):
                 valid_files.append(file)
 
+        if not valid_files:
+            raise ValueError("no files to chunk")
+
         self.valid_files = valid_files
+        
 
     def prepare_chunks(self):
         chunks = []

@@ -1,23 +1,19 @@
-from src.indexer import Indexer
-from src.data_models import (RagDataset, StudentSearchResults, MinimalSearchResults,
+from .indexer import Indexer
+from .data_models import (RagDataset, StudentSearchResults, MinimalSearchResults,
                              MinimalAnswer, MinimalSource, StudentSearchResultsAndAnswer,
                              AnsweredDataset, AnsweredQuestion)
 import fire
-import json
-from src.bm25 import BM25
-from pathlib import Path
-from src.model import AnswerGenerator
+from .bm25 import BM25
+from .model import AnswerGenerator
+from .parser import IOManager
+from .exceptions import ParsingError
+from pydantic import ValidationError
 
 
 class Engine:
 
     @staticmethod
-    def _load_date(path):
-         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-
-    @staticmethod
-    def _extract_queries_ids(data: RagDataset):
+    def __extract_queries_ids(data: RagDataset):
         queries = []
         ids = []
 
@@ -25,17 +21,6 @@ class Engine:
             queries.append(source.question)
             ids.append(source.question_id)
         return (queries, ids)
-
-    @staticmethod
-    def _save_data(data: StudentSearchResults | StudentSearchResultsAndAnswer, save_path, data_path):
-        save_file = Path(save_path) / Path(f"{(Path(data_path).stem)}.json")
-
-        Path(save_path).mkdir(parents=True, exist_ok=True)
-
-        with open(save_file, "w", encoding="utf-8") as f:
-            data = data.model_dump()
-            json.dump(data, f, indent=4)
-        return save_file
 
     @staticmethod
     def _build_prompt(question: str, retrieved_sources: list[MinimalSource]) -> str:
@@ -74,17 +59,20 @@ class Engine:
         return minimal_answers
 
     # ingestion + chunking + indexing
-    def index(self, chunk_size: int = 2000) -> str:
+    def index(self, max_chunk_size: int = 2000) -> str:
         # chunk
         # index (save indexes, dictionary: tokens(dict: term and list of indexes and tf), avgleng, lenghts, idfs)
-        indexer = Indexer(chunk_size)
+        indexer = Indexer(IOManager.is_size_valid(max_chunk_size))
         indexer.extract_files()
         indexer.prepare_chunks()
         indexer.index_chunks()
         return "Ingestion complete! Indices saved under data/processed/"
 
     # seach and search dataset
-    def search(self, query, k) -> str:
+    def search(self, query: str, k: int) -> str:
+        IOManager.is_query_valid(query)
+        IOManager.is_k_valid(k)
+
         bm25 = BM25()
         search_result = bm25.search([query], [0], k)[0].retrieved_sources
         retrieved_sources = [
@@ -94,28 +82,35 @@ class Engine:
         return "\n".join(retrieved_sources)
 
     # should handle RAG dataset (validate using the model provided)
-    def search_dataset(self, dataset_path: str, k: int, save_dir: str) -> str:
+    def search_dataset(self, dataset_path: str, k: int, save_directory: str) -> str:
         # load data from path
         # extract queries + ids
         # run bm25 search
-        # save result to save_dir
-        raw_data = self._load_date(dataset_path)
+        # save result to save_directory
+        IOManager.is_file_valid(dataset_path)
+        IOManager.is_k_valid(k)
+        IOManager.is_dir_valid(save_directory)
+
+        raw_data = IOManager.load_data(dataset_path)
         data = RagDataset(**raw_data)
-        queries, ids = self._extract_queries_ids(data)
+        queries, ids = self.__extract_queries_ids(data)
         bm25 = BM25()
         search_results = bm25.search(queries, ids, k)
-        save_file = self._save_data(
-            StudentSearchResults(search_results=search_results, k=k), save_dir, dataset_path
+        save_file = IOManager.save_data(
+            StudentSearchResults(search_results=search_results, k=k), save_directory, dataset_path
             )
 
         return f"Saved student_search_results to {save_file}"
 
     # answer (query + context) get MinimalAnswer
-    def answer(self, query, k) -> str:
+    def answer(self, query: str, k: int) -> str:
         # retrieve context (search chunks)
         # augment (build the prompt using the retrieved context)
         # run llm and extract answer
         # save it in MinimalAnswer
+        IOManager.is_query_valid(query)
+        IOManager.is_k_valid(k)
+        
         self.model = AnswerGenerator()
         bm25 = BM25()
         search_result = bm25.search([query], [0], k)
@@ -126,18 +121,22 @@ class Engine:
             for source in search_result[0].retrieved_sources
         ]
 
-        return f"# Query: {query}\n\n# Sources: \n{'\n'.join(retrieved_sources)}\n\n # Answer: {answer.answer}"
+        sources = '\n'.join(retrieved_sources)
+        return f"# Query: {query}\n\n# Sources: \n{sources}\n\n # Answer: {answer.answer}"
 
     # extract search results from: StudentSearchResults 
     def answer_dataset(self, student_search_results_path: str, save_directory: str) -> str:
         # extract search_results from StudentSearchResults
         # call self._answer_generator()
         # save its return value to save_directory
+        IOManager.is_file_valid(student_search_results_path)
+        IOManager.is_dir_valid(save_directory)
+
         self.model = AnswerGenerator()
-        student_search_results = Engine._load_date(student_search_results_path)
+        student_search_results = IOManager.load_date(student_search_results_path)
         student_search_results = StudentSearchResults(**student_search_results)
         answers = self._answer_generator(student_search_results.search_results)
-        save_file = self._save_data(
+        save_file = IOManager.save_data(
             StudentSearchResultsAndAnswer(search_results=answers, k=student_search_results.k),
             save_directory, student_search_results_path
             )
@@ -146,12 +145,15 @@ class Engine:
         
     def evaluate(self, student_search_results_path, dataset_path) -> str:
 
-        student_search_results = Engine._load_date(student_search_results_path)
-        student_search_results = StudentSearchResults(**student_search_results)
-        print("Student data is valid: True")
+        IOManager.is_file_valid(student_search_results_path)
+        IOManager.is_file_valid(dataset_path)
 
-        ground_truth = Engine._load_date(dataset_path)
-        ground_truth = AnsweredDataset(**ground_truth)
+        student_search_results = IOManager.load_date(student_search_results_path)
+        student_search_results = IOManager.validate_student_search(student_search_results)
+
+        ground_truth = IOManager.load_date(dataset_path)
+        ground_truth = IOManager.validate_ground_truth(ground_truth)
+        
         print(f"Total number of questions: {len(ground_truth.rag_questions)}")
         print(f"Total number of questions with student sources: {len(student_search_results.search_results)}")
 
@@ -195,6 +197,10 @@ class Engine:
                 source_end = source.last_character_index
 
                 # compare them here?
+                if source_start >= tru_start and source_start < tru_end:
+                    (min(tru_end, source_end) - source_start) / 
+                elif source_end > tru_start and source_end <= tru_end:
+                    pass
 
 
         result = correct_retrieves / total_quest
@@ -210,13 +216,11 @@ class Engine:
         # each truth obj: sources (which is only [0]: source that has path, start end) question id + question
 
 
-def main():
-    fire.Fire(Engine)
-
-
 if __name__ == "__main__":
-    
-    main()
+    try:
+        fire.Fire(Engine)
+    except (ParsingError, Exception) as e:
+        print(f"Error: {e}")
 
 # data should be validated after index before using it to search
 # file errors should be handled + keyboardinterupt

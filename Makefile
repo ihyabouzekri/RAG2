@@ -1,3 +1,6 @@
+export UV_CACHE_DIR=/home/$(USER)/goinfre/uv_cache
+export HF_HOME=/home/$(USER)/goinfre/hf_home
+
 PYTHON = uv run python3
 ARGS = index
 
@@ -12,7 +15,7 @@ debug:
 
 clean:
 	rm -rf __pycache__
-	rm src/-rf __pycache__
+	rm -rf src/__pycache__
 	rm -rf .mypy_cache
 
 lint:
