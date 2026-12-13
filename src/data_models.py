@@ -1,6 +1,7 @@
-from pydantic import BaseModel, Field
-from typing import List
+from pydantic import BaseModel, Field, StringConstraints, StrictInt
+from typing import List, Annotated
 import uuid
+
 
 class MinimalSource(BaseModel):
     file_path: str
@@ -32,6 +33,7 @@ class MinimalSearchResults(BaseModel):
 class MinimalAnswer(MinimalSearchResults):
     answer: str
 
+
 class StudentSearchResults(BaseModel):
     search_results: List[MinimalSearchResults]
     k: int
@@ -44,3 +46,25 @@ class StudentSearchResultsAndAnswer(BaseModel):
 
 class AnsweredDataset(BaseModel):
     rag_questions: List[AnsweredQuestion]
+
+
+valid_str = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10)]
+
+
+class Chunk(BaseModel):
+    chunk_id: StrictInt
+    path: str
+    start_offset: StrictInt
+    end_offset: StrictInt
+    content: str
+
+
+class Chunks(BaseModel):
+    chunks: list[Chunk]
+
+
+class Indexes(BaseModel):
+    tokens: dict[str, list[tuple[StrictInt, StrictInt]]]
+    idfs: dict[str, float]
+    lenghts: list[StrictInt]
+    avg_len: float

@@ -35,7 +35,7 @@ class IOManager():
     def is_file_valid(file_path: str) -> None:
 
         path = Path(str(file_path))
-        if not path.is_file() or path.suffix != "json":
+        if not path.is_file() or path.suffix != ".json":
             raise ParsingError(f"invalid file ({file_path})")
         
 

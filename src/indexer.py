@@ -3,6 +3,7 @@ from collections import defaultdict, Counter
 import json, re, math
 from .parser import IOManager
 
+
 class Indexer:
 
     def __init__(self, chunk_size):
@@ -42,7 +43,7 @@ class Indexer:
     def extract_tokens(self, content: str):
         return re.findall(r'\w+', content.lower())
 
-    def chunk_code(self, file: Path, seperator: tuple[str, str]):
+    def chunk_code(self, file: Path, seperator: tuple[str, str, str]):
         content = IOManager.read_file(file)
 
         chunks = []
@@ -67,6 +68,8 @@ class Indexer:
             split = content.rfind(seperator[0], start, end)
             if split == -1 or split == start:
                 split = content.rfind(seperator[1], start, end)
+            if split == -1 or split == start:
+                split = content.rfind(seperator[2], start, end)
 
             if split != -1 and split != start:
                 end = split
@@ -106,7 +109,7 @@ class Indexer:
             if file.suffix in (".txt", ".md"):
                 chunks.extend(self.chunk_text(file))
             elif file.suffix == ".py":
-                chunks.extend(self.chunk_code(file, ("class", "def")))
+                chunks.extend(self.chunk_code(file, ("\nclass ", "\ndef ", "\n")))
         
         # dump chunks
         self.chunks = chunks
@@ -151,5 +154,3 @@ class Indexer:
 
         self.inverted_index["avg_len"] /= self.chunk_id
         self._save_data(self.inverted_index, self.indexes)
-        
-

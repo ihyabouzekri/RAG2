@@ -1,5 +1,5 @@
-
 from transformers import AutoTokenizer, AutoModelForCausalLM
+
 
 class AnswerGenerator:
     def __init__(self):
@@ -37,4 +37,3 @@ class AnswerGenerator:
         ouput_tensor = self.model.generate(**input_tensor, max_new_tokens=512)
         response = self.tokenizer.decode(ouput_tensor[0][input_tensor.input_ids.shape[1]:], skip_special_tokens=True)
         return response
-        

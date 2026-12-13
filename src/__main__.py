@@ -1,25 +1,26 @@
 from .indexer import Indexer
 from .data_models import (RagDataset, StudentSearchResults, MinimalSearchResults,
-                             MinimalAnswer, MinimalSource, StudentSearchResultsAndAnswer,
-                             AnsweredDataset, AnsweredQuestion)
+                          MinimalAnswer, MinimalSource, StudentSearchResultsAndAnswer, AnsweredQuestion)
 import fire
 from .bm25 import BM25
 from .model import AnswerGenerator
 from .parser import IOManager
 from .exceptions import ParsingError
-from pydantic import ValidationError
 
 
 class Engine:
 
     @staticmethod
-    def __extract_queries_ids(data: RagDataset):
+    def __extract_queries_ids(data: RagDataset) -> tuple[list[str], list[str]]:
         queries = []
         ids = []
 
         for source in data.rag_questions:
-            queries.append(source.question)
-            ids.append(source.question_id)
+            if source.question.strip():
+                queries.append(source.question)
+                ids.append(source.question_id)
+            else:
+                print(f"An invalid query was skipped, ID: {source.question_id}")
         return (queries, ids)
 
     @staticmethod
@@ -75,6 +76,8 @@ class Engine:
 
         bm25 = BM25()
         search_result = bm25.search([query], [0], k)[0].retrieved_sources
+        if not search_result:
+            return "Warning: No relevant docs foudn for your query"
         retrieved_sources = [
             f"{source.file_path} [{source.first_character_index}:{source.last_character_index}]"
             for source in search_result
@@ -111,8 +114,8 @@ class Engine:
         IOManager.is_query_valid(query)
         IOManager.is_k_valid(k)
         
-        self.model = AnswerGenerator()
         bm25 = BM25()
+        self.model = AnswerGenerator()
         search_result = bm25.search([query], [0], k)
         answer = self._answer_generator(search_result)[0]
 
@@ -122,7 +125,7 @@ class Engine:
         ]
 
         sources = '\n'.join(retrieved_sources)
-        return f"# Query: {query}\n\n# Sources: \n{sources}\n\n # Answer: {answer.answer}"
+        return f"# Query: {query}\n\n# Sources: \n{sources}\n\n# Answer: {answer.answer}"
 
     # extract search results from: StudentSearchResults 
     def answer_dataset(self, student_search_results_path: str, save_directory: str) -> str:
@@ -133,7 +136,7 @@ class Engine:
         IOManager.is_dir_valid(save_directory)
 
         self.model = AnswerGenerator()
-        student_search_results = IOManager.load_date(student_search_results_path)
+        student_search_results = IOManager.load_data(student_search_results_path)
         student_search_results = StudentSearchResults(**student_search_results)
         answers = self._answer_generator(student_search_results.search_results)
         save_file = IOManager.save_data(
@@ -148,10 +151,10 @@ class Engine:
         IOManager.is_file_valid(student_search_results_path)
         IOManager.is_file_valid(dataset_path)
 
-        student_search_results = IOManager.load_date(student_search_results_path)
+        student_search_results = IOManager.load_data(student_search_results_path)
         student_search_results = IOManager.validate_student_search(student_search_results)
 
-        ground_truth = IOManager.load_date(dataset_path)
+        ground_truth = IOManager.load_data(dataset_path)
         ground_truth = IOManager.validate_ground_truth(ground_truth)
         
         print(f"Total number of questions: {len(ground_truth.rag_questions)}")
@@ -166,10 +169,10 @@ class Engine:
 
         for k in recall_k:
             result.append(
-                self._calulate_recall(student_search_results.search_results, ground_truth.rag_questions, k))
+                self._calculate_recall(student_search_results.search_results, ground_truth.rag_questions, k))
 
         result = "\n".join(result)
-        print("Evaluation Results")
+        print("\nEvaluation Results")
         print("======================")
         return result
 
@@ -186,26 +189,28 @@ class Engine:
             tru_start = truth.sources[0].first_character_index
             tru_end = truth.sources[0].last_character_index
 
-            # do your math here
             # compare source.retrieved_sources[:k] against truth.sources[0]
             for source in search.retrieved_sources[:k]:
-                # compare source against thruth paths then if there is intersection of union
-                if source.file_path != truth.sources[0]:
+
+                if source.file_path != truth.sources[0].file_path:
                     continue
 
                 source_start = source.first_character_index
                 source_end = source.last_character_index
 
-                # compare them here?
-                if source_start >= tru_start and source_start < tru_end:
-                    (min(tru_end, source_end) - source_start) / 
-                elif source_end > tru_start and source_end <= tru_end:
-                    pass
+                inter = min(source_end, tru_end) - max(source_start, tru_start)
 
+                if inter <= 0:
+                    continue
+
+                union = (source_end - source_start) + (tru_end - tru_start) - inter
+
+                if inter / union > 0.05:
+                    correct_retrieves += 1
+                    break
 
         result = correct_retrieves / total_quest
-        return f"Recall@{k}: {result} ({result * 100}%)"
-
+        return f"Recall@{k}: {result:.2f} ({(result * 100):.1f}%)"
             
     # EXTRACT THE GROUND TRUTH START, END
         # loop on retrieved sources for each right answer +1 at the end answer/total * 100 + %
@@ -219,11 +224,10 @@ class Engine:
 if __name__ == "__main__":
     try:
         fire.Fire(Engine)
-    except (ParsingError, Exception) as e:
+    except (ParsingError, Exception, KeyboardInterrupt) as e:
         print(f"Error: {e}")
 
 # data should be validated after index before using it to search
-# file errors should be handled + keyboardinterupt
 # docstrings + typehints
 # add tqdm to loading
 # handle context window limit

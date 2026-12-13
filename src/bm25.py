@@ -1,16 +1,29 @@
-from .data_models import MinimalSearchResults
+from .data_models import MinimalSearchResults, Chunks, Indexes
 import re
-import json
 from collections import defaultdict
-from parser import IOManager
+from pydantic import ValidationError
+from .parser import IOManager
 
 # scores[chunk_id] += idf * (
 #                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
 
 class BM25():
     def __init__(self):
-        self.chunks = IOManager.load_data("data/processed/chunks.json")
-        self.indexes = IOManager.load_data("data/processed/indexes.json")
+        try:    
+            self.chunks = IOManager.load_data("data/processed/chunks.json")
+            Chunks(chunks=self.chunks)
+        except ValidationError as e:
+            print("Error while Validating Chunks:")
+            for err in e.errors():
+                print(f"{err['loc']}: {err['msg']}")
+        try:
+            self.indexes = IOManager.load_data("data/processed/indexes.json")
+            Indexes(**self.indexes)
+        except ValidationError as e:
+            print("Error while Validating indexing:")
+            for err in e.errors():
+                print(f"{err['loc']}: {err['msg']}")
+
 
     @staticmethod
     def _splitter(query: str):
