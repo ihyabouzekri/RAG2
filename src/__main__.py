@@ -151,7 +151,6 @@ class Engine:
             StudentSearchResults(search_results=search_results, k=k),
             save_directory, dataset_path
             )
-
         return f"Saved student_search_results to {save_file}"
 
     # answer (query + context) get MinimalAnswer
@@ -332,8 +331,6 @@ if __name__ == "__main__":
     except (ParsingError, Exception, KeyboardInterrupt) as e:
         print(f"Error: {e}")
 
-# data should be validated after index before using it to search
-# docstrings + typehints
 # add tqdm to loading
 # handle context window limit
 # validate inputs of fire and True false inputs as ints

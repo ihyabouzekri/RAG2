@@ -47,7 +47,7 @@ class IOManager():
         Raises:
             ParsingError: If k is not an integer or is negative.
         """
-        if not isinstance(k, int) or isinstance(k, bool) or k < 0:
+        if not isinstance(k, int) or isinstance(k, bool) or k <= 0:
             raise ParsingError("k should be a positive integer")
 
     @staticmethod
