@@ -1,8 +1,10 @@
 """Command-line interface of the RAG system."""
 
 from .indexer import Indexer
-from .data_models import (RagDataset, StudentSearchResults, MinimalSearchResults,
-                          MinimalAnswer, MinimalSource, StudentSearchResultsAndAnswer, AnsweredQuestion)
+from .data_models import (RagDataset, StudentSearchResults,
+                          MinimalSearchResults, StudentSearchResultsAndAnswer,
+                          MinimalAnswer, MinimalSource,
+                          AnsweredQuestion)
 import fire
 from typing import Any
 from .bm25 import BM25
@@ -16,7 +18,8 @@ class Engine:
     """Commands to index, search, answer and evaluate."""
 
     @staticmethod
-    def _build_prompt(question: str, retrieved_sources: list[MinimalSource]) -> str:
+    def _build_prompt(question: str,
+                      retrieved_sources: list[MinimalSource]) -> str:
         """Build the model prompt from the retrieved sources.
 
         Args:
@@ -30,7 +33,9 @@ class Engine:
 
         for source in retrieved_sources:
             with open(source.file_path, "r", encoding="utf-8") as f:
-                content  = f.read()[source.first_character_index:source.last_character_index]
+                start_offset = source.first_character_index
+                end_offset = source.last_character_index
+                content = f.read()[start_offset:end_offset]
             context.append(content)
 
         context = "\n\n".join(context)
@@ -41,7 +46,9 @@ class Engine:
         # question_id: str
         # question: str
         # retrieved_sources: List[MinimalSource]
-    def _answer_generator(self, search_results: list[MinimalSearchResults]) -> list[MinimalAnswer]:
+    def _answer_generator(self,
+                          search_results: list[MinimalSearchResults]
+                          ) -> list[MinimalAnswer]:
         """Generate an answer for each search result.
 
         self.model must be loaded before calling this method.
@@ -55,7 +62,8 @@ class Engine:
         minimal_answers = []
         for search in search_results:
             # extract context from links + build the prompt
-            prompt = self._build_prompt(search.question, search.retrieved_sources)
+            prompt = self._build_prompt(
+                search.question, search.retrieved_sources)
             # run model
             answer = self.model.genrate_answer(prompt)
             # create MinimalAnswer + append it to the list
@@ -73,7 +81,7 @@ class Engine:
     # ingestion + chunking + indexing
     def index(self, max_chunk_size: int = 2000) -> str:
         # chunk
-        # index (save indexes, dictionary: tokens(dict: term and list of indexes and tf), avgleng, lenghts, idfs)
+        # index (save indexes, dictionary: tokens, avgleng, lenghts, idfs)
         """Ingest, chunk and index the corpus.
 
         Args:
@@ -107,13 +115,15 @@ class Engine:
         if not search_result:
             return "Warning: No relevant docs foudn for your query"
         retrieved_sources = [
-            f"{source.file_path} [{source.first_character_index}:{source.last_character_index}]"
+            f"{source.file_path} "
+            f"[{source.first_character_index}:{source.last_character_index}]"
             for source in search_result
         ]
         return "\n".join(retrieved_sources)
 
     # should handle RAG dataset (validate using the model provided)
-    def search_dataset(self, dataset_path: str, k: int, save_directory: str) -> str:
+    def search_dataset(self,
+                       dataset_path: str, k: int, save_directory: str) -> str:
         # load data from path
         # extract queries + ids
         # run bm25 search
@@ -134,11 +144,12 @@ class Engine:
 
         raw_data = IOManager.load_data(dataset_path)
         data = RagDataset(**raw_data)
-        queries, ids = self.__extract_queries_ids(data)
+        queries, ids = IOManager.extract_queries_ids(data)
         bm25 = BM25()
         search_results = bm25.search(queries, ids, k)
         save_file = IOManager.save_data(
-            StudentSearchResults(search_results=search_results, k=k), save_directory, dataset_path
+            StudentSearchResults(search_results=search_results, k=k),
+            save_directory, dataset_path
             )
 
         return f"Saved student_search_results to {save_file}"
@@ -160,22 +171,26 @@ class Engine:
         """
         IOManager.is_query_valid(query)
         IOManager.is_k_valid(k)
-        
+
         bm25 = BM25()
         self.model = AnswerGenerator()
         search_result = bm25.search([query], [0], k)
         answer = self._answer_generator(search_result)[0]
 
         retrieved_sources = [
-            f"{source.file_path} [{source.first_character_index}:{source.last_character_index}]"
+            f"{source.file_path}"
+            f" [{source.first_character_index}:{source.last_character_index}]"
             for source in search_result[0].retrieved_sources
         ]
 
         sources = '\n'.join(retrieved_sources)
-        return f"# Query: {query}\n\n# Sources: \n{sources}\n\n# Answer: {answer.answer}"
+        return (f"# Query: {query}\n\n# Sources: \n{sources}\n\n"
+                f"# Answer: {answer.answer}")
 
-    # extract search results from: StudentSearchResults 
-    def answer_dataset(self, student_search_results_path: str, save_directory: str) -> str:
+    # extract search results from: StudentSearchResults
+    def answer_dataset(self,
+                       student_search_results_path: str,
+                       save_directory: str) -> str:
         # extract search_results from StudentSearchResults
         # call self._answer_generator()
         # save its return value to save_directory
@@ -192,16 +207,18 @@ class Engine:
         IOManager.is_dir_valid(save_directory)
 
         self.model = AnswerGenerator()
-        student_search_results = IOManager.load_data(student_search_results_path)
+        student_search_results = IOManager.load_data(
+            student_search_results_path)
         student_search_results = StudentSearchResults(**student_search_results)
         answers = self._answer_generator(student_search_results.search_results)
         save_file = IOManager.save_data(
-            StudentSearchResultsAndAnswer(search_results=answers, k=student_search_results.k),
+            StudentSearchResultsAndAnswer(
+                search_results=answers, k=student_search_results.k),
             save_directory, student_search_results_path
             )
 
         return f"Saved student_search_results to {save_file}"
-        
+
     def evaluate(
         self, student_search_results_path: str, dataset_path: str
     ) -> str:
@@ -218,14 +235,17 @@ class Engine:
         IOManager.is_file_valid(student_search_results_path)
         IOManager.is_file_valid(dataset_path)
 
-        student_search_results = IOManager.load_data(student_search_results_path)
-        student_search_results = IOManager.validate_student_search(student_search_results)
+        student_search_results = IOManager.load_data(
+            student_search_results_path)
+        student_search_results = IOManager.validate_student_search(
+            student_search_results)
 
         ground_truth = IOManager.load_data(dataset_path)
         ground_truth = IOManager.validate_ground_truth(ground_truth)
-        
+
         print(f"Total number of questions: {len(ground_truth.rag_questions)}")
-        print(f"Total number of questions with student sources: {len(student_search_results.search_results)}")
+        print("Total number of questions with student sources: "
+              f"{len(student_search_results.search_results)}")
 
         recall_k = [
             k for k in [1, 3, 5, 10] if k < student_search_results.k
@@ -236,14 +256,17 @@ class Engine:
 
         for k in recall_k:
             result.append(
-                self._calculate_recall(student_search_results.search_results, ground_truth.rag_questions, k))
+                self._calculate_recall(
+                    student_search_results.search_results,
+                    ground_truth.rag_questions, k))
 
-        result = "\n".join(result)
+        str_result = "\n".join(result)
         print("\nEvaluation Results")
         print("======================")
-        return result
+        return str_result
 
-    def _calculate_recall(self, student_search_results: list[MinimalSearchResults],
+    def _calculate_recall(self,
+                          student_search_results: list[MinimalSearchResults],
                           ground_truth: list[AnsweredQuestion], k: int) -> str:
         """Compute recall@k against the first source of each question.
 
@@ -261,7 +284,9 @@ class Engine:
         correct_retrieves = 0
         for search, truth in zip(student_search_results, ground_truth):
             # to skip mismatch questions
-            if truth.question_id != search.question_id or truth.question != search.question:
+            checks = [truth.question_id != search.question_id,
+                      truth.question != search.question]
+            if any(checks):
                 continue
 
             # IoU:
@@ -274,15 +299,15 @@ class Engine:
                 if source.file_path != truth.sources[0].file_path:
                     continue
 
-                source_start = source.first_character_index
-                source_end = source.last_character_index
+                src_start = source.first_character_index
+                src_end = source.last_character_index
 
-                inter = min(source_end, tru_end) - max(source_start, tru_start)
+                inter = min(src_end, tru_end) - max(src_start, tru_start)
 
                 if inter <= 0:
                     continue
 
-                union = (source_end - source_start) + (tru_end - tru_start) - inter
+                union = (src_end - src_start) + (tru_end - tru_start) - inter
 
                 if inter / union > 0.05:
                     correct_retrieves += 1
@@ -290,14 +315,15 @@ class Engine:
 
         result = correct_retrieves / total_quest
         return f"Recall@{k}: {result:.2f} ({(result * 100):.1f}%)"
-            
+
     # EXTRACT THE GROUND TRUTH START, END
-        # loop on retrieved sources for each right answer +1 at the end answer/total * 100 + %
+        # loop on retrieved sources for each right answer +1
         # each search obj:
         #   question_id: str
         #   question: str
         #   retrieved_sources: List[MinimalSource]
-        # each truth obj: sources (which is only [0]: source that has path, start end) question id + question
+        # each truth obj: sources (which is only [0]: source that has path,
+        # start end) question id + question
 
 
 if __name__ == "__main__":
@@ -313,4 +339,5 @@ if __name__ == "__main__":
 # validate inputs of fire and True false inputs as ints
 
 # things to check
-# check if the corpus exist and if its not empty, if its empty or if index is done then files doesnt exist
+# check if the corpus exist and if its not empty, if its empty or if index is
+# done then files doesnt exist

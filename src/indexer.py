@@ -3,7 +3,9 @@
 from pathlib import Path
 from collections import defaultdict, Counter
 from typing import Any
-import json, re, math
+import json
+import re
+import math
 from .io_manager import IOManager
 
 
@@ -142,7 +144,6 @@ class Indexer:
             raise ValueError("no files to chunk")
 
         self.valid_files = valid_files
-        
 
     def prepare_chunks(self) -> None:
         """Chunk every collected file and save the chunks."""
@@ -153,8 +154,9 @@ class Indexer:
                 if file.suffix in (".txt", ".md"):
                     chunks.extend(self.chunk_text(file))
                 elif file.suffix == ".py":
-                    chunks.extend(self.chunk_code(file, ("\nclass ", "\ndef ", "\n")))
-        
+                    chunks.extend(self.chunk_code(file, (
+                        "\nclass ", "\ndef ", "\n")))
+
         # dump chunks
         self.chunks = chunks
         self._save_data(self.chunks, self.chunks_path)
@@ -176,7 +178,7 @@ class Indexer:
 # idf = math.log((N - df + 0.5) / (df + 0.5) + 1)
 
     def index_chunks(self) -> None:
-        # loop on chunks, extract terms of each chunk, 
+        # loop on chunks, extract terms of each chunk,
         """Build and save the inverted index, IDFs and chunk lengths."""
 
         self.inverted_index: dict[str, Any] = {
@@ -195,14 +197,15 @@ class Indexer:
 
             # add tf
             for token, tf in counted_tokens.items():
-                self.inverted_index["tokens"][token].append((chunk["chunk_id"], tf))
+                self.inverted_index["tokens"][token].append(
+                    (chunk["chunk_id"], tf))
 
         # add idfs
         N = self.chunk_id
         for token in self.inverted_index["tokens"]:
             df = len(self.inverted_index["tokens"][token])
-            self.inverted_index["idfs"][token] = math.log((N - df + 0.5) / (df + 0.5) + 1)
-
+            self.inverted_index["idfs"][token] = math.log(
+                (N - df + 0.5) / (df + 0.5) + 1)
 
         self.inverted_index["avg_len"] /= self.chunk_id
         self._save_data(self.inverted_index, self.indexes)

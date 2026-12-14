@@ -9,7 +9,8 @@ from pydantic import ValidationError
 from .io_manager import IOManager
 
 # scores[chunk_id] += idf * (
-#                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
+#           (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
+
 
 class BM25():
     """Rank chunks against queries with the BM25 scoring function."""
@@ -19,11 +20,13 @@ class BM25():
 
         Validation errors are printed then exit.
         """
-        try:    
-            self.chunks: list[dict[str, Any]] = IOManager.load_data("data/processed/chunks.json")
+        try:
+            self.chunks: list[dict[str, Any]] = IOManager.load_data(
+                "data/processed/chunks.json")
             Chunks(chunks=self.chunks)
 
-            self.indexes: dict[str, Any] = IOManager.load_data("data/processed/indexes.json")
+            self.indexes: dict[str, Any] = IOManager.load_data(
+                "data/processed/indexes.json")
             Indexes(**self.indexes)
         except ValidationError as e:
             print("Error while Validating Chunks/indexing:")
@@ -104,20 +107,21 @@ class BM25():
             for chunk_id, tf in self.indexes["tokens"][token]:
                 doc_len = self.indexes["lenghts"][chunk_id]
                 chunks_score[chunk_id] += idf * (
-                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
+                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (
+                        b * doc_len / avgld))))
 
-        
         # select best k
-        chunk_ids = sorted(chunks_score.items(), key=lambda x:x[1], reverse=True)[:k]
+        chunk_ids = sorted(
+            chunks_score.items(), key=lambda x: x[1], reverse=True)[:k]
 
         return self._get_chunks_details(chunk_ids, query, id)
-
 
     def search(
         self, queries: list[str], ids: list[Any], k: int
     ) -> list[MinimalSearchResults]:
 
-        # score chunks using bm25 (loads chunks + indexing, socre them using a dictioinary, sort the dictionary)
+        # score chunks using bm25 (loads chunks + indexing,
+        # socre them using a dictioinary, sort the dictionary)
         # return best k
         """Run BM25 retrieval for several queries.
 

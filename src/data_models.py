@@ -14,8 +14,8 @@ class MinimalSource(BaseModel):
 
 class UnansweredQuestion(BaseModel):
     """A question with a unique identifier and no answer."""
-    question_id: str = Field(default_factory=lambda:
-    str(uuid.uuid4()))
+    question_id: str = Field(
+        default_factory=lambda: str(uuid.uuid4()))
     question: str
 
 
@@ -59,7 +59,8 @@ class AnsweredDataset(BaseModel):
     rag_questions: List[AnsweredQuestion]
 
 
-valid_str = Annotated[str, StringConstraints(strip_whitespace=True, min_length=10)]
+valid_str = Annotated[str, StringConstraints(
+    strip_whitespace=True, min_length=10)]
 
 
 class Chunk(BaseModel):
