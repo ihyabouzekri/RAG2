@@ -1,31 +1,32 @@
+"""Command-line interface of the RAG system."""
+
 from .indexer import Indexer
 from .data_models import (RagDataset, StudentSearchResults, MinimalSearchResults,
                           MinimalAnswer, MinimalSource, StudentSearchResultsAndAnswer, AnsweredQuestion)
 import fire
+from typing import Any
 from .bm25 import BM25
 from .model import AnswerGenerator
-from .parser import IOManager
+from .io_manager import IOManager
 from .exceptions import ParsingError
 
 
 class Engine:
 
-    @staticmethod
-    def __extract_queries_ids(data: RagDataset) -> tuple[list[str], list[str]]:
-        queries = []
-        ids = []
-
-        for source in data.rag_questions:
-            if source.question.strip():
-                queries.append(source.question)
-                ids.append(source.question_id)
-            else:
-                print(f"An invalid query was skipped, ID: {source.question_id}")
-        return (queries, ids)
+    """Commands to index, search, answer and evaluate."""
 
     @staticmethod
     def _build_prompt(question: str, retrieved_sources: list[MinimalSource]) -> str:
-        context = []
+        """Build the model prompt from the retrieved sources.
+
+        Args:
+            question: Question to answer.
+            retrieved_sources: Spans to use as context.
+
+        Returns:
+            The prompt.
+        """
+        context: Any = []
 
         for source in retrieved_sources:
             with open(source.file_path, "r", encoding="utf-8") as f:
@@ -41,6 +42,16 @@ class Engine:
         # question: str
         # retrieved_sources: List[MinimalSource]
     def _answer_generator(self, search_results: list[MinimalSearchResults]) -> list[MinimalAnswer]:
+        """Generate an answer for each search result.
+
+        self.model must be loaded before calling this method.
+
+        Args:
+            search_results: Questions with their retrieved sources.
+
+        Returns:
+            The search results completed with answers.
+        """
         minimal_answers = []
         for search in search_results:
             # extract context from links + build the prompt
@@ -63,6 +74,14 @@ class Engine:
     def index(self, max_chunk_size: int = 2000) -> str:
         # chunk
         # index (save indexes, dictionary: tokens(dict: term and list of indexes and tf), avgleng, lenghts, idfs)
+        """Ingest, chunk and index the corpus.
+
+        Args:
+            max_chunk_size: Maximum number of characters per chunk.
+
+        Returns:
+            A confirmation message.
+        """
         indexer = Indexer(IOManager.is_size_valid(max_chunk_size))
         indexer.extract_files()
         indexer.prepare_chunks()
@@ -71,6 +90,15 @@ class Engine:
 
     # seach and search dataset
     def search(self, query: str, k: int) -> str:
+        """Retrieve the best sources for one query.
+
+        Args:
+            query: Question to search.
+            k: Number of sources to retrieve.
+
+        Returns:
+            One source per line, or a warning if none matches.
+        """
         IOManager.is_query_valid(query)
         IOManager.is_k_valid(k)
 
@@ -90,6 +118,16 @@ class Engine:
         # extract queries + ids
         # run bm25 search
         # save result to save_directory
+        """Run retrieval on a dataset and save the results.
+
+        Args:
+            dataset_path: JSON file of questions.
+            k: Number of sources per question.
+            save_directory: Output directory.
+
+        Returns:
+            A message with the saved file path.
+        """
         IOManager.is_file_valid(dataset_path)
         IOManager.is_k_valid(k)
         IOManager.is_dir_valid(save_directory)
@@ -111,6 +149,15 @@ class Engine:
         # augment (build the prompt using the retrieved context)
         # run llm and extract answer
         # save it in MinimalAnswer
+        """Answer one query using retrieved context.
+
+        Args:
+            query: Question to answer.
+            k: Number of sources to retrieve.
+
+        Returns:
+            The query, its sources and the answer.
+        """
         IOManager.is_query_valid(query)
         IOManager.is_k_valid(k)
         
@@ -132,6 +179,15 @@ class Engine:
         # extract search_results from StudentSearchResults
         # call self._answer_generator()
         # save its return value to save_directory
+        """Generate answers for saved search results.
+
+        Args:
+            student_search_results_path: JSON file of search results.
+            save_directory: Output directory.
+
+        Returns:
+            A message with the saved file path.
+        """
         IOManager.is_file_valid(student_search_results_path)
         IOManager.is_dir_valid(save_directory)
 
@@ -146,8 +202,19 @@ class Engine:
 
         return f"Saved student_search_results to {save_file}"
         
-    def evaluate(self, student_search_results_path, dataset_path) -> str:
+    def evaluate(
+        self, student_search_results_path: str, dataset_path: str
+    ) -> str:
 
+        """Compute recall@k of search results against the ground truth.
+
+        Args:
+            student_search_results_path: JSON file of search results.
+            dataset_path: JSON file of answered questions.
+
+        Returns:
+            One recall line per evaluated k.
+        """
         IOManager.is_file_valid(student_search_results_path)
         IOManager.is_file_valid(dataset_path)
 
@@ -165,7 +232,7 @@ class Engine:
         ]
         recall_k.append(student_search_results.k)
 
-        result = []
+        result: list[str] = []
 
         for k in recall_k:
             result.append(
@@ -178,6 +245,18 @@ class Engine:
 
     def _calculate_recall(self, student_search_results: list[MinimalSearchResults],
                           ground_truth: list[AnsweredQuestion], k: int) -> str:
+        """Compute recall@k against the first source of each question.
+
+        A source counts if it is in the same file and its IoU is above 0.05.
+
+        Args:
+            student_search_results: Retrieved sources per question.
+            ground_truth: Reference questions, in the same order.
+            k: Number of retrieved sources considered.
+
+        Returns:
+            The formatted recall line.
+        """
         total_quest = len(student_search_results)
         correct_retrieves = 0
         for search, truth in zip(student_search_results, ground_truth):

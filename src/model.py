@@ -1,8 +1,13 @@
+"""Answer generation with the Qwen3-0.6B language model."""
+
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 
 class AnswerGenerator:
-    def __init__(self):
+    """Generate answers from a prompt holding context and question."""
+
+    def __init__(self) -> None:
+        """Load the tokenizer and the model."""
         self.tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-0.6B")
         self.model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-0.6B")
 
@@ -11,6 +16,14 @@ class AnswerGenerator:
         # get input ids (using tokenizer)
         # feed them to model and generate output (ids)
         # decode ids and extract only the answer
+        """Generate an answer for a prompt.
+
+        Args:
+            prompt: Retrieved context followed by the question.
+
+        Returns:
+            The decoded answer, without the prompt.
+        """
         messages = [
             {
                 "role": "system",
@@ -35,5 +48,5 @@ class AnswerGenerator:
             return_tensors="pt"
         )
         ouput_tensor = self.model.generate(**input_tensor, max_new_tokens=512)
-        response = self.tokenizer.decode(ouput_tensor[0][input_tensor.input_ids.shape[1]:], skip_special_tokens=True)
+        response: str = self.tokenizer.decode(ouput_tensor[0][input_tensor.input_ids.shape[1]:], skip_special_tokens=True)
         return response

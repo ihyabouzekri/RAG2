@@ -1,19 +1,36 @@
+"""Ingestion: file discovery, chunking and BM25 indexing."""
+
 from pathlib import Path
 from collections import defaultdict, Counter
+from typing import Any
 import json, re, math
-from .parser import IOManager
+from .io_manager import IOManager
 
 
 class Indexer:
 
-    def __init__(self, chunk_size):
+    """Chunk the corpus and build its inverted index."""
+    def __init__(self, chunk_size: int) -> None:
+        """Set the data paths and the chunking parameters.
+
+        Args:
+            chunk_size: Maximum number of characters per chunk.
+        """
         self.corpus_path = "data/raw/vllm-0.10.1"
         self.chunks_path = "data/processed/chunks.json"
         self.indexes = "data/processed/indexes.json"
         self.chunk_size = chunk_size
         self.chunk_id = 0
 
-    def chunk_text(self, file: Path):
+    def chunk_text(self, file: Path) -> list[dict[str, Any]]:
+        """Cut a file into consecutive fixed-size chunks.
+
+        Args:
+            file: File to chunk.
+
+        Returns:
+            The chunks of the file.
+        """
         content = IOManager.read_file(file)
 
         chunks = []
@@ -40,10 +57,29 @@ class Indexer:
 
         return chunks
 
-    def extract_tokens(self, content: str):
+    def extract_tokens(self, content: str) -> list[str]:
+        """Split content into lowercase word tokens.
+
+        Args:
+            content: Text to tokenize.
+
+        Returns:
+            The list of tokens.
+        """
         return re.findall(r'\w+', content.lower())
 
-    def chunk_code(self, file: Path, seperator: tuple[str, str, str]):
+    def chunk_code(
+        self, file: Path, seperator: tuple[str, str, str]
+    ) -> list[dict[str, Any]]:
+        """Chunk a code file, preferring to cut at separators.
+
+        Args:
+            file: File to chunk.
+            seperator: Three separators, tried in order of priority.
+
+        Returns:
+            The chunks of the file.
+        """
         content = IOManager.read_file(file)
 
         chunks = []
@@ -88,11 +124,16 @@ class Indexer:
 
         return chunks
 
-    def extract_files(self):
+    def extract_files(self) -> None:
         # check if the corpus exist and if its not empty
+        """Collect the .txt, .md and .py files of the corpus.
+
+        Raises:
+            ValueError: If no matching file is found.
+        """
         repo_path = Path(self.corpus_path)
 
-        valid_files = []
+        valid_files: list[Path] = []
         for file in repo_path.rglob('*'):
             if file.suffix in ('.txt', '.md', '.py'):
                 valid_files.append(file)
@@ -103,20 +144,29 @@ class Indexer:
         self.valid_files = valid_files
         
 
-    def prepare_chunks(self):
-        chunks = []
+    def prepare_chunks(self) -> None:
+        """Chunk every collected file and save the chunks."""
+        chunks: list[dict[str, Any]] = []
+
         for file in self.valid_files:
-            if file.suffix in (".txt", ".md"):
-                chunks.extend(self.chunk_text(file))
-            elif file.suffix == ".py":
-                chunks.extend(self.chunk_code(file, ("\nclass ", "\ndef ", "\n")))
+            if file.is_file():
+                if file.suffix in (".txt", ".md"):
+                    chunks.extend(self.chunk_text(file))
+                elif file.suffix == ".py":
+                    chunks.extend(self.chunk_code(file, ("\nclass ", "\ndef ", "\n")))
         
         # dump chunks
         self.chunks = chunks
         self._save_data(self.chunks, self.chunks_path)
 
-    def _save_data(self, obj, path):
+    def _save_data(self, obj: Any, path: str) -> None:
 
+        """Write an object to a JSON file, creating parent folders.
+
+        Args:
+            obj: JSON-serializable object.
+            path: Destination file.
+        """
         Path(path).parents[0].mkdir(parents=True, exist_ok=True)
         with open(path, "w") as f:
             json.dump(obj, f, indent=4)
@@ -125,9 +175,11 @@ class Indexer:
 # df: how many chunks the terms appeared on
 # idf = math.log((N - df + 0.5) / (df + 0.5) + 1)
 
-    def index_chunks(self):
+    def index_chunks(self) -> None:
         # loop on chunks, extract terms of each chunk, 
-        self.inverted_index = {
+        """Build and save the inverted index, IDFs and chunk lengths."""
+
+        self.inverted_index: dict[str, Any] = {
             "tokens": defaultdict(list),
             "idfs": {},
             "lenghts": [],
