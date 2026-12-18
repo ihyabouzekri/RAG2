@@ -42,10 +42,6 @@ class Engine:
 
         return f"context:\n{context}\n\nquestion:\n{question}\n\nanwser:"
 
-    # List[MinimalSearchResults]
-        # question_id: str
-        # question: str
-        # retrieved_sources: List[MinimalSource]
     def _answer_generator(self,
                           search_results: list[MinimalSearchResults]
                           ) -> list[MinimalAnswer]:
@@ -78,10 +74,9 @@ class Engine:
 
         return minimal_answers
 
-    # ingestion + chunking + indexing
+    # ingestion: chunking + indexing
+    # (save indexes, dictionary: tokens, avgleng, lenghts, idfs)
     def index(self, max_chunk_size: int = 2000) -> str:
-        # chunk
-        # index (save indexes, dictionary: tokens, avgleng, lenghts, idfs)
         """Ingest, chunk and index the corpus.
 
         Args:
@@ -96,7 +91,6 @@ class Engine:
         indexer.index_chunks()
         return "Ingestion complete! Indices saved under data/processed/"
 
-    # seach and search dataset
     def search(self, query: str, k: int) -> str:
         """Retrieve the best sources for one query.
 
@@ -121,13 +115,8 @@ class Engine:
         ]
         return "\n".join(retrieved_sources)
 
-    # should handle RAG dataset (validate using the model provided)
     def search_dataset(self,
                        dataset_path: str, k: int, save_directory: str) -> str:
-        # load data from path
-        # extract queries + ids
-        # run bm25 search
-        # save result to save_directory
         """Run retrieval on a dataset and save the results.
 
         Args:
@@ -153,12 +142,7 @@ class Engine:
             )
         return f"Saved student_search_results to {save_file}"
 
-    # answer (query + context) get MinimalAnswer
     def answer(self, query: str, k: int) -> str:
-        # retrieve context (search chunks)
-        # augment (build the prompt using the retrieved context)
-        # run llm and extract answer
-        # save it in MinimalAnswer
         """Answer one query using retrieved context.
 
         Args:
@@ -186,13 +170,9 @@ class Engine:
         return (f"# Query: {query}\n\n# Sources: \n{sources}\n\n"
                 f"# Answer: {answer.answer}")
 
-    # extract search results from: StudentSearchResults
     def answer_dataset(self,
                        student_search_results_path: str,
                        save_directory: str) -> str:
-        # extract search_results from StudentSearchResults
-        # call self._answer_generator()
-        # save its return value to save_directory
         """Generate answers for saved search results.
 
         Args:
@@ -315,15 +295,6 @@ class Engine:
         result = correct_retrieves / total_quest
         return f"Recall@{k}: {result:.2f} ({(result * 100):.1f}%)"
 
-    # EXTRACT THE GROUND TRUTH START, END
-        # loop on retrieved sources for each right answer +1
-        # each search obj:
-        #   question_id: str
-        #   question: str
-        #   retrieved_sources: List[MinimalSource]
-        # each truth obj: sources (which is only [0]: source that has path,
-        # start end) question id + question
-
 
 if __name__ == "__main__":
     try:
@@ -332,9 +303,4 @@ if __name__ == "__main__":
         print(f"Error: {e}")
 
 # add tqdm to loading
-# handle context window limit
 # validate inputs of fire and True false inputs as ints
-
-# things to check
-# check if the corpus exist and if its not empty, if its empty or if index is
-# done then files doesnt exist

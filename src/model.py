@@ -12,10 +12,6 @@ class AnswerGenerator:
         self.model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen3-0.6B")
 
     def genrate_answer(self, prompt: str) -> str | list[str]:
-        # take prompt, convert it to chat template format
-        # get input ids (using tokenizer)
-        # feed them to model and generate output (ids)
-        # decode ids and extract only the answer
         """Generate an answer for a prompt.
 
         Args:
@@ -37,7 +33,7 @@ class AnswerGenerator:
             }
         ]
 
-        # convert messages to string (this adds )
+        # convert message to chat template prompt
         chat_prompt = self.tokenizer.apply_chat_template(
             messages,
             add_generation_prompt=True,
@@ -51,6 +47,6 @@ class AnswerGenerator:
         )
         ouput_tensor = self.model.generate(**input_tensor, max_new_tokens=512)
         response = self.tokenizer.decode(
-            ouput_tensor[0][input_tensor.input_ids.shape[1]:],
+            ouput_tensor[0][input_tensor["input_ids"].shape[1]:],
             skip_special_tokens=True)
         return response

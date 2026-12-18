@@ -127,7 +127,6 @@ class Indexer:
         return chunks
 
     def extract_files(self) -> None:
-        # check if the corpus exist and if its not empty
         """Collect the .txt, .md and .py files of the corpus.
 
         Raises:
@@ -173,13 +172,10 @@ class Indexer:
         with open(path, "w") as f:
             json.dump(obj, f, indent=4)
 
-# N : total chunks
-# df: how many chunks the terms appeared on
-# idf = math.log((N - df + 0.5) / (df + 0.5) + 1)
-
     def index_chunks(self) -> None:
-        # loop on chunks, extract terms of each chunk,
-        """Build and save the inverted index, IDFs and chunk lengths."""
+        """Build and save the inverted index, IDFs and chunk lengths.
+        using idf formula math.log((N - df + 0.5) / (df + 0.5) + 1)
+        where N is total number of chunks"""
 
         self.inverted_index: dict[str, Any] = {
             "tokens": defaultdict(list),
@@ -187,7 +183,7 @@ class Indexer:
             "lenghts": [],
             "avg_len": 0
         }
-        # loop on chunks
+
         for chunk in self.chunks:
             tokens = self.extract_tokens(chunk["content"])
             counted_tokens = Counter(tokens)
@@ -200,7 +196,7 @@ class Indexer:
                 self.inverted_index["tokens"][token].append(
                     (chunk["chunk_id"], tf))
 
-        # add idfs
+        # calculate idfs
         N = self.chunk_id
         for token in self.inverted_index["tokens"]:
             df = len(self.inverted_index["tokens"][token])

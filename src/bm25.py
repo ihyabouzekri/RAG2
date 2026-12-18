@@ -120,9 +120,6 @@ class BM25():
         self, queries: list[str], ids: list[Any], k: int
     ) -> list[MinimalSearchResults]:
 
-        # score chunks using bm25 (loads chunks + indexing,
-        # socre them using a dictioinary, sort the dictionary)
-        # return best k
         """Run BM25 retrieval for several queries.
 
         Args:
@@ -133,6 +130,9 @@ class BM25():
         Returns:
             One search result per query.
         """
+        # score chunks using bm25 (loads chunks + indexing,
+        # socre them using a dictioinary, sort the dictionary)
+        # return best k
         search_results: list[MinimalSearchResults] = []
 
         for query, id in zip(queries, ids):
