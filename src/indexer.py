@@ -7,6 +7,7 @@ import json
 import re
 import math
 from .io_manager import IOManager
+from tqdm import tqdm
 
 
 class Indexer:
@@ -18,7 +19,7 @@ class Indexer:
         Args:
             chunk_size: Maximum number of characters per chunk.
         """
-        self.corpus_path = "data/raw/vllm-0.10.1"
+        self.corpus_path = "data/raw"
         self.chunks_path = "data/processed/chunks.json"
         self.indexes = "data/processed/indexes.json"
         self.chunk_size = chunk_size
@@ -46,7 +47,7 @@ class Indexer:
                     "chunk_id": self.chunk_id,
                     "path": str(file),
                     "start_offset": start,
-                    "end_offset": end,
+                    "end_offset": end - 1,
                     "content": content[start:end]
                 }
             )
@@ -96,7 +97,7 @@ class Indexer:
                         "chunk_id": self.chunk_id,
                         "path": str(file),
                         "start_offset": start,
-                        "end_offset": end,
+                        "end_offset": end - 1,
                         "content": content[start:end]
                     }
                 )
@@ -117,7 +118,7 @@ class Indexer:
                     "chunk_id": self.chunk_id,
                     "path": str(file),
                     "start_offset": start,
-                    "end_offset": end,
+                    "end_offset": end - 1,
                     "content": content[start:end]
                 }
             )
@@ -135,9 +136,9 @@ class Indexer:
         repo_path = Path(self.corpus_path)
 
         valid_files: list[Path] = []
-        for file in repo_path.rglob('*'):
-            if file.suffix in ('.txt', '.md', '.py'):
-                valid_files.append(file)
+        for file in tqdm(repo_path.rglob('*'), desc="Prepare valid files"):
+                if file.suffix in ('.txt', '.md', '.py'):
+                    valid_files.append(file)
 
         if not valid_files:
             raise ValueError("no files to chunk")
@@ -148,7 +149,7 @@ class Indexer:
         """Chunk every collected file and save the chunks."""
         chunks: list[dict[str, Any]] = []
 
-        for file in self.valid_files:
+        for file in tqdm(self.valid_files, desc="Prepare chunks"):
             if file.is_file():
                 if file.suffix in (".txt", ".md"):
                     chunks.extend(self.chunk_text(file))
@@ -184,7 +185,7 @@ class Indexer:
             "avg_len": 0
         }
 
-        for chunk in self.chunks:
+        for chunk in tqdm(self.chunks, desc="Build index"):
             tokens = self.extract_tokens(chunk["content"])
             counted_tokens = Counter(tokens)
 

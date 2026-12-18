@@ -4,12 +4,10 @@ from .data_models import MinimalSearchResults, Chunks, Indexes
 import re
 import sys
 from typing import Any
+from tqdm import tqdm
 from collections import defaultdict
 from pydantic import ValidationError
 from .io_manager import IOManager
-
-# scores[chunk_id] += idf * (
-#           (tf * (k1 + 1)) / (tf + k1 * (1 - b + (b * doc_len / avgld))))
 
 
 class BM25():
@@ -98,7 +96,6 @@ class BM25():
 
         query_tokens = BM25._splitter(query)
         for token in query_tokens:
-            # do bm25 formula
             if token not in self.indexes["tokens"]:
                 continue
 
@@ -130,12 +127,9 @@ class BM25():
         Returns:
             One search result per query.
         """
-        # score chunks using bm25 (loads chunks + indexing,
-        # socre them using a dictioinary, sort the dictionary)
-        # return best k
         search_results: list[MinimalSearchResults] = []
 
-        for query, id in zip(queries, ids):
+        for query, id in tqdm(zip(queries, ids), desc="Retrieve chunks", unit="query"):
             search_results.append(
                 self._retrieve_k_chunks(query, id, k)
             )

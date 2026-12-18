@@ -13,5 +13,6 @@ dependencies = [
     "mypy>=2.4.1",
     "pydantic>=2.14.4",
     "torch>=2.14.1",
+    "tqdm>=4.70.1",
     "transformers>=5.20.2",
 ]
