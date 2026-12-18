@@ -50,6 +50,9 @@ class IOManager():
         if not isinstance(k, int) or isinstance(k, bool) or k <= 0:
             raise ParsingError("k should be a positive integer")
 
+        if k > 15:
+            raise ParsingError("k should not be greater than 15")
+
     @staticmethod
     def is_query_valid(query: str) -> None:
 

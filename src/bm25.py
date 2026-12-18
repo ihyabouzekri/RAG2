@@ -93,7 +93,7 @@ class BM25():
         chunks_score: defaultdict[int, float] = defaultdict(int)
 
         avgld = self.indexes["avg_len"]
-        k1 = 1.5
+        k1 = 1
         b = 0.75
 
         query_tokens = BM25._splitter(query)
