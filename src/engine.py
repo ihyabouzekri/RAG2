@@ -1,8 +1,8 @@
 from .indexer import Indexer
 from .data_models import (RagDataset, StudentSearchResults,
-                        MinimalSearchResults, StudentSearchResultsAndAnswer,
-                        MinimalAnswer, MinimalSource,
-                        AnsweredQuestion)
+                          MinimalSearchResults, StudentSearchResultsAndAnswer,
+                          MinimalAnswer, MinimalSource,
+                          AnsweredQuestion)
 from typing import Any
 from .bm25 import BM25
 from .model import AnswerGenerator
@@ -16,7 +16,7 @@ class Engine:
 
     @staticmethod
     def __build_prompt(question: str,
-                      retrieved_sources: list[MinimalSource]) -> str:
+                       retrieved_sources: list[MinimalSource]) -> str:
         """Build the model prompt from the retrieved sources.
 
         Args:
@@ -40,8 +40,8 @@ class Engine:
         return f"context:\n{context}\n\nquestion:\n{question}\n\nanwser:"
 
     def __answer_generator(self,
-                          search_results: list[MinimalSearchResults]
-                          ) -> list[MinimalAnswer]:
+                           search_results: list[MinimalSearchResults]
+                           ) -> list[MinimalAnswer]:
         """Generate an answer for each search result.
 
         self.model must be loaded before calling this method.
@@ -53,7 +53,8 @@ class Engine:
             The search results completed with answers.
         """
         minimal_answers = []
-        for search in tqdm(search_results, desc="Answering queries", unit="query"):
+        for search in tqdm(search_results, desc="Answering queries",
+                           unit="query"):
             # extract context from links + build the prompt
             prompt = self.__build_prompt(
                 search.question, search.retrieved_sources)
@@ -104,7 +105,7 @@ class Engine:
         bm25 = BM25()
         search_result = bm25.search([query], [0], k)[0].retrieved_sources
         if not search_result:
-            return "Warning: No relevant docs foudn for your query"
+            return "Warning: No relevant docs found for your query"
         retrieved_sources = [
             f"{source.file_path} "
             f"[{source.first_character_index}:{source.last_character_index}]"
@@ -186,7 +187,8 @@ class Engine:
         student_search_results = IOManager.load_data(
             student_search_results_path)
         student_search_results = StudentSearchResults(**student_search_results)
-        answers = self.__answer_generator(student_search_results.search_results)
+        answers = self.__answer_generator(
+            student_search_results.search_results)
         save_file = IOManager.save_data(
             StudentSearchResultsAndAnswer(
                 search_results=answers, k=student_search_results.k),
@@ -242,8 +244,9 @@ class Engine:
         return str_result
 
     def __calculate_recall(self,
-                          student_search_results: list[MinimalSearchResults],
-                          ground_truth: list[AnsweredQuestion], k: int) -> str:
+                           student_search_results: list[MinimalSearchResults],
+                           ground_truth: list[AnsweredQuestion], k: int
+                           ) -> str:
         """Compute recall@k against the first source of each question.
 
         A source counts if it is in the same file and its IoU is above 0.05.

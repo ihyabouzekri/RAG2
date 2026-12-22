@@ -136,9 +136,10 @@ class Indexer:
         repo_path = Path(self.corpus_path)
 
         valid_files: list[Path] = []
-        for file in tqdm(repo_path.rglob('*'), desc="Prepare valid files"):
-                if file.suffix in ('.txt', '.md', '.py'):
-                    valid_files.append(file)
+        for file in tqdm(repo_path.rglob('*'), desc="Extract valid files",
+                         unit="file"):
+            if file.suffix in ('.txt', '.md', '.py'):
+                valid_files.append(file)
 
         if not valid_files:
             raise ValueError("no files to chunk")

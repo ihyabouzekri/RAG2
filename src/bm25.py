@@ -91,7 +91,7 @@ class BM25():
         chunks_score: defaultdict[int, float] = defaultdict(int)
 
         avgld = self.indexes["avg_len"]
-        k1 = 1
+        k1 = 1.5
         b = 0.75
 
         query_tokens = BM25._splitter(query)
@@ -129,7 +129,8 @@ class BM25():
         """
         search_results: list[MinimalSearchResults] = []
 
-        for query, id in tqdm(zip(queries, ids), desc="Retrieve chunks", unit="query"):
+        for query, id in tqdm(zip(queries, ids), desc="Retrieve chunks",
+                              unit="query"):
             search_results.append(
                 self._retrieve_k_chunks(query, id, k)
             )

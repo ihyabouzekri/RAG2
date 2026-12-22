@@ -13,7 +13,8 @@
       "question": "What method does vLLM's LLM class provide for generating embedding vectors from prompts?"
     },
     {
-      "question": "         "
+      "question_id": "7c43f334-9999-42b3-935f-11320dc75270",
+      "question": "What hardware platforms does vLLM support?"
     },
     {
       "question_id": "81e37f26-1203-40ad-a848-764d187d083f",
