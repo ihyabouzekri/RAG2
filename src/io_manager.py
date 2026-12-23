@@ -30,8 +30,8 @@ class IOManager():
         if not isinstance(size, int) or isinstance(size, bool):
             raise ParsingError("max_chunk_size should be a positive Interger")
 
-        if size > 2000 or size < 0:
-            print("Max_chunk_size is reset to 2000")
+        if size > 2000 or size < 100:
+            print("Max_chunk_size is reset to 2000, MIN is 100")
             return 2000
 
         return size
