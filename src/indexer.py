@@ -13,6 +13,27 @@ from tqdm import tqdm
 class Indexer:
 
     """Chunk the corpus and build its inverted index."""
+
+    STOPWORDS = {
+        "a", "an", "the",
+        "and", "or", "but", "if", "so", "than", "then", "because", "as",
+        "while", "of", "at", "by", "for", "with", "about", "into",
+        "through", "during", "before", "after", "above", "below",
+        "to", "from", "up", "down", "in",
+        "out", "on", "off", "over", "under", "between", "against",
+        "i", "me", "my", "we", "our", "you", "your", "he", "him", "his", "she",
+        "her", "it", "its", "they", "them", "their",
+        "this", "that", "these", "those",
+        "what", "which", "who", "whom", "when", "where", "why", "how",
+        "am", "is", "are", "was", "were", "be", "been", "being",
+        "have", "has", "had", "having", "do", "does", "did", "doing",
+        "can", "could", "will", "would", "shall", "should", "may", "might",
+        "must", "there", "here", "again", "further", "once",
+        "all", "any", "both", "each", "few", "more", "most", "other", "some",
+        "such", "no", "nor", "not", "only", "own", "same",
+        "too", "very", "just"
+        }
+
     def __init__(self, chunk_size: int) -> None:
         """Set the data paths and the chunking parameters.
 
@@ -47,8 +68,8 @@ class Indexer:
                     "chunk_id": self.chunk_id,
                     "path": str(file),
                     "start_offset": start,
-                    "end_offset": end - 1,
-                    "content": content[start:end]
+                    "end_offset": end - 1 if end > 0 else 0,
+                    "content": f"{str(file)}\n" + content[start:end]
                 }
             )
 
@@ -69,7 +90,12 @@ class Indexer:
         Returns:
             The list of tokens.
         """
-        return re.findall(r'\w+', content.lower())
+        tokens = re.findall(r'[a-z0-9]+', content.lower())
+        stop_words_found = Indexer.STOPWORDS.intersection(tokens)
+
+        clean_tokens = [t for t in tokens if t not in stop_words_found]
+
+        return clean_tokens
 
     def chunk_code(
         self, file: Path, seperator: tuple[str, str, str]
@@ -97,8 +123,8 @@ class Indexer:
                         "chunk_id": self.chunk_id,
                         "path": str(file),
                         "start_offset": start,
-                        "end_offset": end - 1,
-                        "content": content[start:end]
+                        "end_offset": end - 1 if end > 0 else 0,
+                        "content": f"{str(file)}\n" + content[start:end]
                     }
                 )
                 self.chunk_id += 1
@@ -119,7 +145,7 @@ class Indexer:
                     "path": str(file),
                     "start_offset": start,
                     "end_offset": end - 1,
-                    "content": content[start:end]
+                    "content": f"{str(file)}\n" + content[start:end]
                 }
             )
             start = end
@@ -156,7 +182,7 @@ class Indexer:
                     chunks.extend(self.chunk_text(file))
                 elif file.suffix == ".py":
                     chunks.extend(self.chunk_code(file, (
-                        "\nclass ", "\ndef ", "\n")))
+                        "\n    def ", "\nclass ", "\ndef ")))
 
         # dump chunks
         self.chunks = chunks
@@ -188,6 +214,7 @@ class Indexer:
 
         for chunk in tqdm(self.chunks, desc="Build index"):
             tokens = self.extract_tokens(chunk["content"])
+
             counted_tokens = Counter(tokens)
 
             self.inverted_index["lenghts"].append(len(tokens))

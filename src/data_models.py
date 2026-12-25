@@ -1,7 +1,7 @@
 """Pydantic models for datasets, search results, chunks and indexes."""
 
-from pydantic import BaseModel, Field, StringConstraints, StrictInt
-from typing import List, Annotated
+from pydantic import BaseModel, Field, StrictInt
+from typing import List
 import uuid
 
 
@@ -57,10 +57,6 @@ class StudentSearchResultsAndAnswer(BaseModel):
 class AnsweredDataset(BaseModel):
     """A dataset in which every question is answered."""
     rag_questions: List[AnsweredQuestion]
-
-
-valid_str = Annotated[str, StringConstraints(
-    strip_whitespace=True, min_length=10)]
 
 
 class Chunk(BaseModel):

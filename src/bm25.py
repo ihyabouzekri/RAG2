@@ -42,7 +42,7 @@ class BM25():
         Returns:
             The list of tokens.
         """
-        return re.findall(r'\w+', query.lower())
+        return re.findall(r'[a-z0-9]+', query.lower())
 
     def _get_chunks_details(
         self,
@@ -104,7 +104,7 @@ class BM25():
             for chunk_id, tf in self.indexes["tokens"][token]:
                 doc_len = self.indexes["lenghts"][chunk_id]
                 chunks_score[chunk_id] += idf * (
-                    (tf * (k1 + 1)) / (tf + k1 * (1 - b + (
+                    tf / (tf + k1 * (1 - b + (
                         b * doc_len / avgld))))
 
         # select best k

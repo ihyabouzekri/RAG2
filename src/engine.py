@@ -222,8 +222,6 @@ class Engine:
         ground_truth = IOManager.validate_ground_truth(ground_truth)
 
         print(f"Total number of questions: {len(ground_truth.rag_questions)}")
-        print("Total number of questions with student sources: "
-              f"{len(student_search_results.search_results)}")
 
         recall_k = [
             k for k in [1, 3, 5, 10] if k < student_search_results.k
@@ -272,7 +270,7 @@ class Engine:
             tru_start = truth.sources[0].first_character_index
             tru_end = truth.sources[0].last_character_index
 
-            # compare source.retrieved_sources[:k] against truth.sources[0]
+            # compare source.retrieved_sources[:k] against truth.sources
             for source in search.retrieved_sources[:k]:
 
                 if source.file_path != truth.sources[0].file_path:

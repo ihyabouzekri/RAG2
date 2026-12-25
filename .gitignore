@@ -1,6 +1,10 @@
 data/raw/
+data/output
+data/datasets/
+data/processed
 .venv/
 __pycache__/
 .mypy_cache/
 src/__pycache__/
 .python-version
+moulinite
